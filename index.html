@@ -746,7 +746,7 @@
   <div class="warnbar" id="stale" hidden></div>
 
   <section class="stats" aria-label="요약">
-    <div class="stat go"><div class="n" id="sDep">-</div><div class="l">21일 안에 출항하는 배 <small>· 부산·인천 합계</small></div></div>
+    <div class="stat go"><div class="n" id="sDep">-</div><div class="l">28일 안에 출항하는 배 <small>· 부산·인천 합계</small></div></div>
     <div class="stat hot"><div class="n" id="sClose">-</div><div class="l">48시간 안에 반입 마감 <small>· 부산·인천 합계</small></div></div>
     <div class="stat okk"><div class="n" id="sTerm">-</div><div class="l">조회된 터미널 <small>· 부산 8 · 인천 4</small></div></div>
   </section>
@@ -821,13 +821,13 @@
       <span class="muted">북항</span>
       <span class="sep"></span>
       <span class="lbl">기간</span>
-      <button type="button" class="fchip per" data-p="21" aria-pressed="true">21일 전후</button>
+      <button type="button" class="fchip per" data-p="21" aria-pressed="true">28일 안 출항</button>
       <button type="button" class="fchip per" data-p="all" aria-pressed="false">전체 일정</button>
       <button type="button" class="fchip per" data-p="gone" aria-pressed="false">출항한 배</button>
     </div>
     <div class="zsum"><span class="zsum-t"></span><button type="button" class="ztoggle" aria-expanded="false">전체 목록 보기</button></div>
     <section class="panel zsched" hidden aria-label="부산 선박 스케줄">
-      <div class="caption"><b class="capTitle">21일 안에 출항 · 최근 21일 출항한 배</b><span class="muted capCount"></span>
+      <div class="caption"><b class="capTitle">28일 안에 출항 · 최근 21일 출항한 배</b><span class="muted capCount"></span>
         <button type="button" class="back" hidden>↺ 검색·필터 지우기</button></div>
       <div class="table-wrap">
         <table>
@@ -935,13 +935,13 @@
       <span class="muted">인천남항</span>
       <span class="sep"></span>
       <span class="lbl">기간</span>
-      <button type="button" class="fchip per" data-p="21" aria-pressed="true">21일 전후</button>
+      <button type="button" class="fchip per" data-p="21" aria-pressed="true">28일 안 출항</button>
       <button type="button" class="fchip per" data-p="all" aria-pressed="false">전체 일정</button>
       <button type="button" class="fchip per" data-p="gone" aria-pressed="false">출항한 배</button>
     </div>
     <div class="zsum"><span class="zsum-t"></span><button type="button" class="ztoggle" aria-expanded="false">전체 목록 보기</button></div>
     <section class="panel zsched" hidden aria-label="인천 선박 스케줄">
-      <div class="caption"><b class="capTitle">21일 안에 출항 · 최근 21일 출항한 배</b><span class="muted capCount"></span>
+      <div class="caption"><b class="capTitle">28일 안에 출항 · 최근 21일 출항한 배</b><span class="muted capCount"></span>
         <button type="button" class="back" hidden>↺ 검색·필터 지우기</button></div>
       <div class="table-wrap">
         <table>
@@ -1348,8 +1348,8 @@ const bondLine = (r) => (BOND[r.t] ? `<div class="muted bond">장치장 <b>${esc
 // 부산발 목적지 검색은 부산 터미널 배만 (인천 터미널은 선명 검색·필터·픽업 카드에서만)
 const BUSAN_ROWS = DATA.rows.filter((r) => !(DATA.incheon || []).includes(r.t));
 const upcoming = (r) => { const d = toDate(r.etd); return d && d >= new Date(now - 12 * 3600e3); };
-// 21일 전후 = 오늘 기준 앞으로 21일 안에 출항할 배 + 최근 21일 안에 출항한 배 (선적 확인용)
-const within21 = (r) => { const d = toDate(r.etd); return upcoming(r) && d < new Date(today.getTime() + 22 * 86400e3); };
+// 기본 기간 = 오늘 기준 앞으로 28일 안에 출항할 배 + 최근 21일 안에 출항한 배 (선적 확인용)
+const within21 = (r) => { const d = toDate(r.etd); return upcoming(r) && d < new Date(today.getTime() + 29 * 86400e3); };
 const departed21 = (r) => { const d = toDate(r.etd); return d && !upcoming(r) && d >= new Date(today.getTime() - 21 * 86400e3); };
 const inPeriod = (r, z) => (z.period === "21" ? within21(r) || departed21(r)
   : z.period === "gone" ? toDate(r.etd) && !upcoming(r) : !!toDate(r.etd));
@@ -1377,7 +1377,7 @@ function filtered(z) {
   let rows = z.rows.filter((r) => !z.terms.size || z.terms.has(r.t));
   z.qMiss = 0;
   if (q) {
-    // 선명 검색도 고른 기간(기본 21일 전후) 안에서 찾고, [전체 일정에서 찾기]를 누르면 전체 일정에서
+    // 선명 검색도 고른 기간(기본 28일 안 출항) 안에서 찾고, [전체 일정에서 찾기]를 누르면 전체 일정에서
     rows = rows.filter((r) => qMatch(r, q));
     if (!z.qAll) { const hit = rows.filter((r) => inPeriod(r, z)); z.qMiss = hit.length ? 0 : rows.length; rows = hit; }
   } else {
@@ -1394,13 +1394,13 @@ function render(z) {
   const up = z.rows.filter(upcoming);
   const nDep = z.rows.filter(within21).length;
   const nClose = up.filter((r) => { const c = toDate(r.yard_close); return c && c > now && c - now < 48 * 3600e3; }).length;
-  z.$(".zsum-t").innerHTML = `21일 안 출항 <b>${nDep}</b>척 · 48시간 안 반입 마감 <b>${nClose}</b>척 · 선명을 검색하거나 터미널을 눌러 보세요`;
+  z.$(".zsum-t").innerHTML = `28일 안 출항 <b>${nDep}</b>척 · 48시간 안 반입 마감 <b>${nClose}</b>척 · 선명을 검색하거나 터미널을 눌러 보세요`;
   const tg = z.$(".ztoggle"); tg.textContent = shown ? "접기" : "전체 목록 보기"; tg.setAttribute("aria-expanded", String(shown));
   foldTo(z.$(".zsched"), shown);
   if (!shown) return;
   const rows = filtered(z);
   const q = z.q.trim().toUpperCase();
-  const pTitle = z.period === "21" ? "21일 안에 출항 · 최근 21일 출항한 배"
+  const pTitle = z.period === "21" ? "28일 안에 출항 · 최근 21일 출항한 배"
     : z.period === "gone" ? "이미 출항한 배 (최근 출항 순)" : "전체 일정 (출항한 배 포함)";
   const one = z.terms.size === 1 ? [...z.terms][0] : "";
   z.$(".capTitle").textContent = (q ? `"${q}" 검색 결과 · ${z.qAll ? "전체 일정" : pTitle}` : pTitle)
@@ -1413,7 +1413,7 @@ function render(z) {
     const o = ZONES[z.other], oHas = q && o.rows.some((r) => qMatch(r, norm(q)));
     const sw = `<button type="button" class="go zswitch" data-z="${z.key}">${o.name}에서 찾아볼까요?</button>${oHas ? `<br><span class="muted">${o.name} 일정에 "${esc(q)}"이(가) 있어요</span>` : ""}`;
     tb.innerHTML = q && z.qMiss
-      ? `<tr><td colspan="6" class="empty">"${esc(q)}"은(는) ${z.period === "gone" ? "출항한 배 목록" : "21일 전후"}에 없어요. 전체 일정에서 찾아볼까요?<br><br>
+      ? `<tr><td colspan="6" class="empty">"${esc(q)}"은(는) ${z.period === "gone" ? "출항한 배 목록" : "기본 기간(28일 안 출항·최근 21일 출항)"}에 없어요. 전체 일정에서 찾아볼까요?<br><br>
           <button type="button" class="go qAllBtn" data-z="${z.key}">전체 일정에서 찾기</button></td></tr>`
       : q
       ? `<tr><td colspan="6" class="empty">${oHas ? "" : `<span class="badge b-warn">수동 확인 필요</span><br><br>`}"${esc(q)}"을(를) ${z.name} ${z.nTerm}개 터미널 일정에서 찾지 못했어요.<br>${oHas ? "" : "선명 철자를 확인하거나 선사·터미널에 직접 확인해 주세요.<br>"}${sw}</td></tr>`
@@ -1689,7 +1689,7 @@ function renderPickup() {
   function pickupCard(t) {
     const mine = yards.filter((y) => y.name.split(" ")[0] === t);
     const ships = DATA.rows.filter((r) => r.t === t && within21(r)).length;
-    const foot = `<div class="pf"><span>${esc(DATA.generated_at)} 기준</span><span>21일 내 출항 ${ships}척 ▸</span></div>`;
+    const foot = `<div class="pf"><span>${esc(DATA.generated_at)} 기준</span><span>28일 내 출항 ${ships}척 ▸</span></div>`;
     const ic = isIc(t), ics = ic ? " ic" : "";
     const head = `<div class="ph"><span class="rtag${ics}">${ic ? "인천" : "부산"}</span><span class="chip t-${esc(t)}"><i></i>${esc(t)}</span><span class="muted">${esc((TN[t] || "").replace(/^\S+\s/, ""))}</span></div>${BOND[t] ? `<div class="ps muted">장치장 ${bondAll(t)}</div>` : ""}`;
     if (!mine.length) {
