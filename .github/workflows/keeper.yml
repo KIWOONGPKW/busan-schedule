@@ -1,0 +1,37 @@
+name: 수집 알람 (30분마다 깨우기)
+
+# GitHub 예약 실행(schedule)은 서버가 바쁘면 자주 건너뛴다.
+# 이 작업이 켜져 있는 동안 30분마다 '일정 갱신'을 직접 실행시키고,
+# 약 5시간 반 뒤 자기 자신을 다시 켠다. 끊겨도 아래 예약 실행이 다시 살린다.
+# 끄려면: Actions → '수집 알람' → ⋯ → Disable workflow
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "17 */3 * * *"   # 예비: 알람이 끊겼을 때 3시간마다 다시 켜기
+
+permissions:
+  actions: write
+
+concurrency:
+  group: keeper            # 알람은 항상 하나만 (나중 것은 앞의 것이 끝날 때까지 대기)
+  cancel-in-progress: false
+
+jobs:
+  keep:
+    runs-on: ubuntu-latest
+    timeout-minutes: 345
+    env:
+      GH_TOKEN: ${{ github.token }}
+      REPO: ${{ github.repository }}
+    steps:
+      - name: 30분마다 일정 갱신 실행 (11회 ≈ 5시간 반)
+        run: |
+          for i in $(seq 1 11); do
+            echo "[$(TZ=Asia/Seoul date '+%m/%d %H:%M')] 일정 갱신 실행 $i/11"
+            gh workflow run update.yml -R "$REPO" --ref main || echo "실행 요청 실패 — 다음 차례에 다시"
+            sleep 1800
+          done
+      - name: 다음 알람 켜기
+        if: always()
+        run: gh workflow run keeper.yml -R "$REPO" --ref main
