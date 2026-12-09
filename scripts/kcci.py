@@ -23,7 +23,8 @@ ROOT = Path(__file__).resolve().parent
 CACHE = ROOT / "kcci_cache.json"
 URL = "https://www.kobc.or.kr/ebz/shippinginfo/timeseries/gridList.do?mId=0304000000"
 START = "2026-01-01"
-WANT = {"KUWI": "미주서안", "KUEI": "미주동안", "KMEI": "중동", "KMDI": "지중해"}
+WANT = {"KUWI": "미주서안", "KUEI": "미주동안", "KMEI": "중동", "KMDI": "지중해",
+        "KLWI": "남미서안", "KLEI": "남미동안"}  # 남미: 멕시코·남미 서안 / 브라질 등 동안
 RETRY = timedelta(hours=1)
 
 
@@ -53,6 +54,9 @@ def _download(now):
                 except (KeyError, ValueError):
                     row[code] = None
             weeks.append(row)
+    if head and any(all(w.get(c) is None for w in weeks) for c in WANT):
+        # 열 이름이 바뀌었거나 없는 항로 → 로그에 실제 열 목록을 남겨 고칠 수 있게
+        print("  KCCI 열 목록:", " ".join(head), flush=True)
     weeks = sorted({w["date"]: w for w in weeks if w["date"] >= START}.values(), key=lambda w: w["date"])
     if len(weeks) < 4:
         raise RuntimeError(f"KCCI 시계열을 읽지 못했어요 ({len(weeks)}주)")

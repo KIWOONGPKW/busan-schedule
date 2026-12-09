@@ -258,13 +258,16 @@
   .empty { text-align: center; color: var(--muted); padding: 44px 16px; font-size: 15px; }
   [hidden] { display: none !important; }  /* display를 지정한 칸(더 보기 등)도 hidden이면 확실히 숨김 */
   .more { display: flex; justify-content: center; padding: 12px; border-top: 1px solid var(--line); }
-  /* 맨 아래: 미주·중동·지중해 운임 추이 (KCCI 주간, 부산발 USD/FEU) */
-  .frt { --s-me: #d9622b; --s-md: #2b74d6; --s-uw: #138a52; --s-ue: #8e3fa8; }
+  /* 맨 아래: 미주·중동·지중해·남미 운임 추이 (KCCI 주간, 부산발 USD/FEU) */
+  .frt { --s-me: #d9622b; --s-md: #2b74d6; --s-uw: #138a52; --s-ue: #8e3fa8;
+         --s-lw: #e0457b; --s-le: #0aa3a3; }  /* 남미서안 = 진분홍, 남미동안 = 청록 (점선) */
   .frt .fmotto { font-weight: 700; font-size: 13px; color: #f39a4f; margin-left: 6px; white-space: nowrap; }
   .frt .fstats { display: grid; gap: 10px; padding: 12px 16px 0; grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr)); }
   .frt .fst { border: 1px solid var(--line); border-radius: 12px; padding: 8px 12px; }
   .frt .fst .k { display: flex; align-items: center; gap: 6px; font-weight: 700; font-size: 14px; flex-wrap: wrap; }
   .frt .fst .k i { width: 14px; height: 3px; border-radius: 2px; background: var(--c); display: inline-block; }
+  .frt .fst.dash { background: color-mix(in srgb, var(--c) 7%, transparent); border-color: color-mix(in srgb, var(--c) 45%, var(--line)); }
+  .frt .fst.dash .k i { background: repeating-linear-gradient(90deg, var(--c) 0 5px, transparent 5px 8px); }
   .frt .fst .k small { font-weight: 400; color: var(--muted); font-size: 11.5px; }
   .frt .fst .r { font-size: 20px; font-family: var(--f-display); font-variant-numeric: tabular-nums; }
   .frt .fst .r small { font-family: inherit; font-size: 12px; color: var(--muted); }
@@ -976,12 +979,12 @@
     <div class="thelp" id="pickupHelp"></div>
   </section>
 
-  <section class="panel frt" id="frtPanel" aria-label="미주·중동·홍해·지중해 운임 추이">
-    <div class="caption"><b>미주 · 중동 · 홍해 · 지중해 운임 추이 <span class="muted" style="font-weight:400;font-size:13px">(부산발 40ft, 2026년 1월~)</span> <span class="fmotto">과거를 보고 미래를 예상해보자</span></b><span class="muted" id="frtAt"></span></div>
+  <section class="panel frt" id="frtPanel" aria-label="미주·중동·홍해·지중해·남미 운임 추이">
+    <div class="caption"><b>미주 · 중동 · 홍해 · 지중해 · 남미 운임 추이 <span class="muted" style="font-weight:400;font-size:13px">(부산발 40ft, 2026년 1월~)</span> <span class="fmotto">과거를 보고 미래를 예상해보자</span></b><span class="muted" id="frtAt"></span></div>
     <div class="fstats" id="frtStats"></div>
     <div class="fchart" id="frtChart"></div>
     <div class="fports" id="frtPorts"></div>
-    <details><summary>주간 수치 표로 보기</summary><div class="table-wrap"><table><thead><tr><th>발표일</th><th>미주서안</th><th>미주동안</th><th>중동</th><th>지중해</th></tr></thead><tbody id="frtRows"></tbody></table></div></details>
+    <details><summary>주간 수치 표로 보기</summary><div class="table-wrap"><table><thead><tr><th>발표일</th><th>미주서안</th><th>미주동안</th><th>중동</th><th>지중해</th><th style="color:var(--s-lw)">남미서안</th><th style="color:var(--s-le)">남미동안</th></tr></thead><tbody id="frtRows"></tbody></table></div></details>
     <div class="thelp" id="frtHelp" style="padding-top:8px"></div>
   </section>
 
@@ -1438,6 +1441,8 @@ const FRT_SERIES = [
   { k: "KUEI", name: "미주동안", ports: "부산 → 미국 동안", c: "var(--s-ue)" },
   { k: "KMEI", name: "중동", ports: "제벨알리 · 담만 · 제다 평균", c: "var(--s-me)" },
   { k: "KMDI", name: "지중해", ports: "발렌시아 · 바르셀로나 · 제노아 · 나폴리 평균", c: "var(--s-md)" },
+  { k: "KLWI", name: "남미서안", ports: "부산 → 멕시코·남미 서안", c: "var(--s-lw)", dash: true },
+  { k: "KLEI", name: "남미동안", ports: "부산 → 브라질 등 남미 동안", c: "var(--s-le)", dash: true },
 ];
 // KCCI 기준항(실제 지수) [지역, 항구, 지수 키] + KCCI 미발표 항구는 scripts/proxy_routes.json 연결표로 '추정' 표시
 const FRT_PORTS = [["걸프", "JEBEL ALI", "KMEI"], ["걸프", "DAMMAM", "KMEI"], ["홍해", "JEDDAH", "KMEI"]];
@@ -1450,14 +1455,15 @@ function renderFreight() {
     return;
   }
   const W = K.weeks;
+  const SER = FRT_SERIES.filter((s) => W.some((w) => w[s.k] != null));  // 아직 자료 없는 항로는 빼고
   const md = (d) => `${+d.slice(5, 7)}/${+d.slice(8, 10)}`;
   $("#frtAt").textContent = `${md(W[W.length - 1].date)} 발표 기준 · 매주 월요일 갱신`;
-  $("#frtStats").innerHTML = FRT_SERIES.map((s) => {
+  $("#frtStats").innerHTML = SER.map((s) => {
     const v = W.map((w) => w[s.k]).filter((x) => x != null);
     const lo = Math.min(...v), hi = Math.max(...v), last = v[v.length - 1], first = v[0];
     const loW = W.find((w) => w[s.k] === lo), hiW = W.find((w) => w[s.k] === hi);
     const ch = Math.round((last / first - 1) * 100);
-    return `<div class="fst" style="--c:${s.c}"><div class="k"><i></i>${s.name} <small>${s.ports}</small></div>
+    return `<div class="fst${s.dash ? " dash" : ""}" style="--c:${s.c}"><div class="k"><i></i>${s.name} <small>${s.ports}</small></div>
       <div class="r">${usd(lo)} ~ ${usd(hi)}<small> /FEU 운임 폭</small></div>
       <div class="n">최저 ${md(loW.date)} · 최고 ${md(hiW.date)} · 최근 ${usd(last)} (1월 대비 ${ch > 0 ? "+" : ""}${ch}%)</div></div>`;
   }).join("");
@@ -1466,7 +1472,7 @@ function renderFreight() {
   // 화면 폭 그대로 그려서 휴대폰에서도 글씨 크기 유지
   const w = Math.max(320, Math.min(1100, ($("#frtChart").clientWidth || 760) - 12)), h = w < 520 ? 220 : 260, L = 46, R = 74, T = 14, B = 26;
   const mStep = w < 520 ? 2 : 1;
-  const all = W.flatMap((x) => FRT_SERIES.map((s) => x[s.k])).filter((x) => x != null);
+  const all = W.flatMap((x) => SER.map((s) => x[s.k])).filter((x) => x != null);
   const step = 2000, yMax = Math.ceil(Math.max(...all) / step) * step;
   const t0 = Date.parse(W[0].date), t1 = Date.parse(W[W.length - 1].date);
   const X = (d) => L + (Date.parse(d) - t0) / (t1 - t0 || 1) * (w - L - R);
@@ -1479,20 +1485,20 @@ function renderFreight() {
     g += `<text x="${Math.max(L + 8, X(d))}" y="${h - 6}" text-anchor="middle">${m}월</text>`;
   }
   const ends = [];
-  FRT_SERIES.forEach((s) => {
+  SER.forEach((s) => {
     const pts = W.filter((x) => x[s.k] != null).map((x) => [X(x.date), Y(x[s.k])]);
     const ys = pts.map((p) => p[1]);
     g += `<rect class="band" x="${L}" width="${w - L - R}" y="${Math.min(...ys)}" height="${Math.max(...ys) - Math.min(...ys)}" style="fill:${s.c}"/>`;
-    g += `<path class="ln" style="stroke:${s.c}" d="M${pts.map((p) => p.map((n) => n.toFixed(1)).join(",")).join("L")}"/>`;
+    g += `<path class="ln" style="stroke:${s.c}${s.dash ? ";stroke-dasharray:6 4" : ""}" d="M${pts.map((p) => p.map((n) => n.toFixed(1)).join(",")).join("L")}"/>`;
     const lp = pts[pts.length - 1];
     g += `<circle cx="${lp[0]}" cy="${lp[1]}" r="4" style="fill:${s.c};stroke:var(--panel);stroke-width:2"/>`;
     ends.push({ y: lp[1], s, v: W[W.length - 1][s.k] });
   });
   ends.sort((a, b) => a.y - b.y);
-  for (let i = 1; i < ends.length; i++) if (ends[i].y - ends[i - 1].y < 30) ends[i].y = ends[i - 1].y + 30;  // 끝 라벨 겹침 방지
+  for (let i = 1; i < ends.length; i++) if (ends[i].y - ends[i - 1].y < 28) ends[i].y = ends[i - 1].y + 28;  // 끝 라벨 겹침 방지
   ends.forEach((e) => { g += `<text class="lbl" x="${w - R + 8}" y="${e.y}">${e.s.name}</text><text x="${w - R + 8}" y="${e.y + 13}">${usd(e.v)}</text>`; });
   g += `<line class="xh" id="frtX" y1="${T}" y2="${h - B}" visibility="hidden"/><rect id="frtHit" x="${L}" y="${T}" width="${w - L - R}" height="${h - T - B}" fill="transparent"/>`;
-  $("#frtChart").innerHTML = `<svg viewBox="0 0 ${w} ${h}" role="img" aria-label="KCCI 미주서안·미주동안·중동·지중해 주간 운임 선 그래프">${g}</svg><div class="ftip" id="frtTip" hidden></div>`;
+  $("#frtChart").innerHTML = `<svg viewBox="0 0 ${w} ${h}" role="img" aria-label="KCCI 미주서안·미주동안·중동·지중해·남미 주간 운임 선 그래프">${g}</svg><div class="ftip" id="frtTip" hidden></div>`;
 
   // 마우스·손가락을 올리면 가장 가까운 주의 두 운임
   const svg = $("#frtChart svg"), tip = $("#frtTip"), xh = $("#frtX"), hit = $("#frtHit");
@@ -1502,7 +1508,7 @@ function renderFreight() {
     const i = W.reduce((b, x, j) => (Math.abs(X(x.date) - px) < Math.abs(X(W[b].date) - px) ? j : b), 0);
     const x = X(W[i].date);
     xh.setAttribute("x1", x); xh.setAttribute("x2", x); xh.setAttribute("visibility", "visible");
-    tip.innerHTML = `<b>${W[i].date} 발표</b>` + FRT_SERIES.map((s) => `<div><i style="background:${s.c}"></i>${s.name} ${W[i][s.k] != null ? usd(W[i][s.k]) : "-"}</div>`).join("");
+    tip.innerHTML = `<b>${W[i].date} 발표</b>` + SER.map((s) => `<div><i style="background:${s.c}"></i>${s.name} ${W[i][s.k] != null ? usd(W[i][s.k]) : "-"}</div>`).join("");
     tip.hidden = false;
     tip.style.left = `${Math.max(4, Math.min(x * r.width / w + 12, r.width - tip.offsetWidth - 4))}px`; tip.style.top = "10px";
   };
@@ -1535,7 +1541,7 @@ function renderFreight() {
   $("#frtHelp").innerHTML = `출처: <a href="https://www.kobc.or.kr/ebz/shippinginfo/timeseries/gridList.do?mId=0304000000" target="_blank" rel="noopener">한국해양진흥공사 KCCI 시계열</a>
     (<a href="https://www.kobc.or.kr/ebz/common/file/KCCI_Standards.pdf" target="_blank" rel="noopener">기준항 정의</a>) ·
     부산항 선적 SPOT 운임, 40ft Dry 기준 USD, BAF 등 운임성 할증 포함 · THC 등 현지 비용 제외.
-    미주서안·미주동안은 KCCI 미국 서안·동안 항로 지수, 중동 지수는 제벨알리·담만·제다 3개 항 평균, 지중해 지수는 서지중해(스페인·이탈리아) 4개 항 평균이에요.
+    미주서안·미주동안은 KCCI 미국 서안·동안 항로 지수, 중동 지수는 제벨알리·담만·제다 3개 항 평균, 지중해 지수는 서지중해(스페인·이탈리아) 4개 항 평균, 남미서안·남미동안(점선)은 KCCI 남미 항로 지수예요.
     점선 칩(추정)은 KCCI가 따로 발표하지 않는 항구에 가까운 KCCI 항로 값(${md(latest.date)} 발표)을 그대로 빌려 온 참고값이에요. 해당 항구의 실제 운임이 아니며,
     오만·홍해·동지중해는 기항 선사·환적·전쟁 위험 할증에 따라 차이가 클 수 있어요. 리야드는 담만항까지 해상 운임이고 내륙 운송은 별도예요.
     실제 견적은 선사·포워더에 확인해 주세요 · 연결표: <a href="https://github.com/KIWOONGPKW/busan-schedule/edit/main/scripts/proxy_routes.json" target="_blank" rel="noopener">proxy_routes.json</a>${DATA.proxy_error ? ` · <b>${esc(DATA.proxy_error)}</b>` : ""}${DATA.kcci_error ? ` · <b>${esc(DATA.kcci_error)}</b> (지난 자료 표시 중)` : ""}`;
