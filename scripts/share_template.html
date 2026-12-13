@@ -297,6 +297,21 @@
   .frt details .table-wrap { max-height: 300px; overflow: auto; border: 1px solid var(--line); border-radius: 12px; margin-top: 6px; }
   .frt details td, .frt details th { text-align: right; font-variant-numeric: tabular-nums; padding: 5px 12px; }
   .frt details td:first-child, .frt details th:first-child { text-align: left; }
+  /* 맨 아래: CBM 계산 (공식 + 간단 계산기, 브라우저 안에서만 계산) */
+  .cbm .cbody { padding: 12px 16px 14px; display: grid; gap: 12px; }
+  .cbm .formula { font-size: 15px; font-weight: 700; background: var(--head); border-radius: 12px; padding: 10px 14px; line-height: 1.7; }
+  .cbm .formula small { display: block; font-weight: 400; font-size: 12.5px; color: var(--muted); }
+  .cbm .cin { display: flex; flex-wrap: wrap; gap: 8px; align-items: end; }
+  .cbm label { display: grid; gap: 3px; font-size: 12px; color: var(--muted); }
+  .cbm input { width: 92px; padding: 7px 9px; border: 1px solid var(--line); border-radius: 10px; font: inherit; font-size: 14px; background: var(--panel); color: var(--ink); font-variant-numeric: tabular-nums; }
+  .cbm .x { padding-bottom: 8px; color: var(--muted); }
+  .cbm .cout { display: flex; flex-wrap: wrap; gap: 8px; }
+  .cbm .cout div { border: 1px solid var(--line); border-radius: 12px; padding: 6px 12px; font-size: 12px; color: var(--muted); }
+  .cbm .cout b { display: block; font-size: 18px; color: var(--ink); font-variant-numeric: tabular-nums; }
+  .cbm .cout .main { border-color: var(--accent2); }
+  .cbm .cout .main b { color: var(--sum-ink); }
+  .cbm .cref { font-size: 12.5px; color: var(--muted); line-height: 1.8; }
+  .cbm .cref b { color: var(--ink); }
   .notes { color: var(--muted); font-size: 12.5px; line-height: 1.8; background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 12px 16px; }
   .notes b { color: var(--ink); } .notes a { color: inherit; }
   .warnbar { background: var(--warn-soft); color: var(--warn); border-radius: 12px; padding: 8px 14px; font-weight: 700; font-size: 13px; }
@@ -988,6 +1003,25 @@
     <div class="thelp" id="frtHelp" style="padding-top:8px"></div>
   </section>
 
+
+  <section class="panel cbm" id="cbmPanel" aria-label="CBM 계산">
+    <div class="caption"><b>CBM 구하는 공식 · 계산기</b><span class="muted">입력값은 이 화면에서만 계산돼요 (저장·전송 없음)</span></div>
+    <div class="cbody">
+      <div class="formula">CBM = 가로(m) × 세로(m) × 높이(m) × 박스 수
+        <small>cm로 재면: 가로(cm) × 세로(cm) × 높이(cm) ÷ 1,000,000 × 박스 수 · 예) 50×40×30cm 10박스 = 0.06 × 10 = 0.6 CBM</small>
+        <small>LCL 운임톤(R/T) = CBM과 총중량(톤) 중 큰 값 · 1 CBM = 1,000kg 기준</small></div>
+      <div class="cin">
+        <label>가로 (cm)<input id="cbL" type="number" min="0" step="any" inputmode="decimal" placeholder="50"></label><span class="x">×</span>
+        <label>세로 (cm)<input id="cbW" type="number" min="0" step="any" inputmode="decimal" placeholder="40"></label><span class="x">×</span>
+        <label>높이 (cm)<input id="cbH" type="number" min="0" step="any" inputmode="decimal" placeholder="30"></label><span class="x">×</span>
+        <label>박스 수<input id="cbN" type="number" min="0" step="1" inputmode="numeric" placeholder="10"></label>
+        <label>박스당 중량 (kg, 선택)<input id="cbKg" type="number" min="0" step="any" inputmode="decimal" placeholder="12"></label>
+      </div>
+      <div class="cout" id="cbOut"></div>
+      <div class="cref"><b>컨테이너 실제 적재 기준(참고)</b> 20ft 약 25~28 CBM · 40ft 약 55~58 CBM · 40ft HQ 약 65~68 CBM
+        (내부 용적은 20ft 33.2 · 40ft 67.7 · 40HQ 76.4 CBM이지만, 박스 크기·적재 방식에 따라 실제로는 이보다 적게 들어가요)</div>
+    </div>
+  </section>
 
   <div class="notes">선적 전 선사·터미널 최신 일정 확인 필요 · 출처: 부산항 8개 · 인천항 4개 터미널 공개 화면, 코리아쉬핑가제트, 부산항만공사, 인천항만공사, Flexport Atlas(인천 노선)</div>
 </div>
@@ -2740,5 +2774,27 @@ function railSearch(pre, cfg) { RAIL_MODES[pre] = cfg; }
   inp.addEventListener("blur", () => setTimeout(acHide, 120));
   addClear(inp, clear);
   for (const m of ["rail", "xrail"]) els(m).pick.addEventListener("click", (e) => { const b = e.target.closest("button[data-i]"); if (b && m === mode) render(hits[+b.dataset.i]); });
+})();
+
+// ---------------------------------------------------------------- 맨 아래: CBM 계산기 (입력값은 이 화면에서만 계산)
+(() => {
+  const g = (id) => parseFloat(document.getElementById(id).value);
+  const f = (n, d) => n.toLocaleString("ko-KR", { minimumFractionDigits: d, maximumFractionDigits: d });
+  const calc = () => {
+    const L = g("cbL"), W = g("cbW"), H = g("cbH"), N = g("cbN"), kg = g("cbKg");
+    const out = document.getElementById("cbOut");
+    if (!(L > 0 && W > 0 && H > 0)) { out.innerHTML = '<div>가로·세로·높이를 cm로 넣으면 바로 계산돼요</div>'; return; }
+    const one = L * W * H / 1e6, n = N > 0 ? N : 1, tot = one * n;
+    const ton = kg > 0 ? kg * n / 1000 : null, rt = ton != null ? Math.max(tot, ton) : tot;
+    const fit = (cap) => Math.floor(cap / one);
+    out.innerHTML = `<div>박스 1개<b>${f(one, 4)} CBM</b></div>
+      <div class="main">총 CBM (${f(n, 0)}박스)<b>${f(tot, 3)} CBM</b></div>
+      ${ton != null ? `<div>총중량<b>${f(ton * 1000, 1)} kg</b></div><div class="main">운임톤 R/T<b>${f(rt, 3)}</b></div>` : ""}
+      <div>20ft (약 28 CBM)<b>${f(tot / 28 * 100, 0)}%</b></div>
+      <div>40ft HQ (약 68 CBM)<b>${f(tot / 68 * 100, 0)}%</b></div>
+      <div>40HQ에 이 박스 최대<b>약 ${f(fit(68), 0)}박스</b></div>`;
+  };
+  ["cbL", "cbW", "cbH", "cbN", "cbKg"].forEach((id) => document.getElementById(id).addEventListener("input", calc));
+  calc();
 })();
 </script>
