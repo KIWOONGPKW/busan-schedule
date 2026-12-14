@@ -324,6 +324,25 @@
   .cbm .cout .main b { color: var(--sum-ink); }
   .cbm .cref { font-size: 12.5px; color: var(--muted); line-height: 1.8; }
   .cbm .cref b { color: var(--ink); }
+  /* 맨 아래: 가까운 항구 찾기 (영문 주소 → OpenStreetMap 좌표 → 항구 직선거리) */
+  .nport .nbody { padding: 12px 16px 14px; display: grid; gap: 12px; }
+  .nport .nin { display: flex; gap: 8px; flex-wrap: wrap; align-items: end; }
+  .nport label { display: grid; gap: 3px; font-size: 12px; color: var(--muted); flex: 1 1 420px; }
+  .nport input { padding: 9px 12px; border: 1px solid var(--line); border-radius: 10px; font: inherit; font-size: 14px; background: var(--panel); color: var(--ink); }
+  .nport button { padding: 9px 18px; border-radius: 10px; border: 0; background: var(--accent2); color: #fff; font: inherit; font-weight: 700; cursor: pointer; }
+  .nport button:disabled { opacity: .5; cursor: wait; }
+  .nport .nres { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; }
+  @media (max-width: 860px) { .nport .nres { grid-template-columns: 1fr; } }
+  .nport .nlist { display: grid; gap: 8px; align-content: start; }
+  .nport .nwhere { font-size: 12.5px; color: var(--muted); }
+  .nport .np { border: 1px solid var(--line); border-radius: 12px; padding: 8px 12px; display: flex; justify-content: space-between; gap: 10px; align-items: center; }
+  .nport .np.best { border-color: var(--accent2); background: color-mix(in srgb, var(--accent2) 6%, transparent); }
+  .nport .np b { font-size: 15px; } .nport .np small { color: var(--muted); font-size: 12px; }
+  .nport .np .km { font-variant-numeric: tabular-nums; font-weight: 700; white-space: nowrap; text-align: right; }
+  .nport .np .km a { display: block; font-weight: 400; font-size: 12px; }
+  .nport .nramp { font-size: 12.5px; border-left: 3px solid var(--warn); background: var(--warn-soft); border-radius: 0 10px 10px 0; padding: 8px 12px; color: var(--ink); }
+  .nport iframe { width: 100%; height: 300px; border: 1px solid var(--line); border-radius: 12px; }
+  .nport .nnote { font-size: 11.5px; color: var(--muted); }
   .notes { color: var(--muted); font-size: 12.5px; line-height: 1.8; background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 12px 16px; }
   .notes b { color: var(--ink); } .notes a { color: inherit; }
   .warnbar { background: var(--warn-soft); color: var(--warn); border-radius: 12px; padding: 8px 14px; font-weight: 700; font-size: 13px; }
@@ -1033,6 +1052,18 @@
       <div class="cout" id="cbOut"></div>
       <div class="cref"><b>컨테이너 실제 적재 기준(참고)</b> 20ft 약 25~28 CBM · 40ft 약 55~58 CBM · 40ft HQ 약 65~68 CBM
         (내부 용적은 20ft 33.2 · 40ft 67.7 · 40HQ 76.4 CBM이지만, 박스 크기·적재 방식에 따라 실제로는 이보다 적게 들어가요)</div>
+    </div>
+  </section>
+
+  <section class="panel nport" id="nportPanel" aria-label="NEARBY PORT 가까운 항구 찾기">
+    <div class="caption"><b>NEARBY PORT <span class="muted" style="font-weight:400;font-size:13px">가까운 항구 찾기</span></b><span class="muted">영문 주소를 넣으면 가까운 컨테이너 항구 3곳과 구글지도를 보여줘요</span></div>
+    <div class="nbody">
+      <form class="nin" id="npForm">
+        <label>ADD CONTACT · 영문 주소 (도시명만 넣어도 돼요)<input id="npAddr" type="text" autocomplete="off" placeholder="4100 Victoria Dr, Hoffman Estates, IL 60192"></label>
+        <button type="submit" id="npBtn">NEARBY PORT 찾기</button>
+      </form>
+      <div id="npOut"></div>
+      <div class="nnote">주소는 좌표 변환을 위해 OpenStreetMap에만 보내고 저장하지 않아요 · 거리는 직선거리(도로는 보통 1.2~1.4배) · 한국발 정기선 기항 주요 항구 140곳 기준 · 실제 POD는 선사 서비스 확인</div>
     </div>
   </section>
 
@@ -2824,5 +2855,130 @@ function railSearch(pre, cfg) { RAIL_MODES[pre] = cfg; }
   };
   ["cbL", "cbW", "cbH", "cbN", "cbKg"].forEach((id) => document.getElementById(id).addEventListener("input", calc));
   calc();
+})();
+
+// ---------------------------------------------------------------- 맨 아래: 가까운 항구 찾기 (영문 주소 → 좌표 → 항구 직선거리)
+// [이름, 코드, 위도, 경도, 지역]  — 한국발 정기 컨테이너선이 들어가는 주요 항구 (좌표는 항만 위치 근사값)
+const NP_PORTS = [
+  ["Los Angeles", "USLAX", 33.74, -118.26, "미주서안"], ["Long Beach", "USLGB", 33.75, -118.21, "미주서안"],
+  ["Oakland", "USOAK", 37.80, -122.30, "미주서안"], ["Seattle", "USSEA", 47.58, -122.35, "미주서안"],
+  ["Tacoma", "USTIW", 47.27, -122.41, "미주서안"], ["Portland, OR", "USPDX", 45.63, -122.75, "미주서안"],
+  ["Vancouver", "CAVAN", 49.29, -123.10, "캐나다서안"], ["Prince Rupert", "CAPRR", 54.30, -130.35, "캐나다서안"],
+  ["New York / New Jersey", "USNYC", 40.68, -74.15, "미주동안"], ["Savannah", "USSAV", 32.12, -81.14, "미주동안"],
+  ["Charleston", "USCHS", 32.82, -79.92, "미주동안"], ["Norfolk", "USORF", 36.91, -76.33, "미주동안"],
+  ["Baltimore", "USBAL", 39.25, -76.55, "미주동안"], ["Philadelphia", "USPHL", 39.90, -75.14, "미주동안"],
+  ["Boston", "USBOS", 42.35, -71.03, "미주동안"], ["Jacksonville", "USJAX", 30.40, -81.55, "미주동안"],
+  ["Miami", "USMIA", 25.77, -80.17, "미주동안"], ["Houston", "USHOU", 29.61, -95.01, "미주걸프"],
+  ["New Orleans", "USMSY", 29.93, -90.06, "미주걸프"], ["Mobile", "USMOB", 30.70, -88.04, "미주걸프"],
+  ["Montreal", "CAMTR", 45.56, -73.52, "캐나다동안"], ["Halifax", "CAHAL", 44.64, -63.56, "캐나다동안"],
+  ["Manzanillo (MX)", "MXZLO", 19.07, -104.29, "멕시코"], ["Lazaro Cardenas", "MXLZC", 17.94, -102.18, "멕시코"],
+  ["Veracruz", "MXVER", 19.21, -96.13, "멕시코"], ["Altamira", "MXATM", 22.48, -97.86, "멕시코"],
+  ["Balboa", "PABLB", 8.95, -79.57, "중남미"], ["Manzanillo (PA)", "PAMIT", 9.36, -79.88, "중남미"],
+  ["Cartagena", "COCTG", 10.39, -75.53, "중남미"], ["Buenaventura", "COBUN", 3.89, -77.07, "남미서안"],
+  ["Guayaquil", "ECGYE", -2.28, -79.91, "남미서안"], ["Callao", "PECLL", -12.05, -77.15, "남미서안"],
+  ["San Antonio", "CLSAI", -33.59, -71.62, "남미서안"], ["Valparaiso", "CLVAP", -33.03, -71.63, "남미서안"],
+  ["Santos", "BRSSZ", -23.97, -46.31, "남미동안"], ["Paranagua", "BRPNG", -25.50, -48.51, "남미동안"],
+  ["Itajai / Navegantes", "BRITJ", -26.90, -48.66, "남미동안"], ["Rio de Janeiro", "BRRIO", -22.89, -43.20, "남미동안"],
+  ["Buenos Aires", "ARBUE", -34.58, -58.37, "남미동안"], ["Montevideo", "UYMVD", -34.90, -56.21, "남미동안"],
+  ["Rotterdam", "NLRTM", 51.95, 4.05, "북유럽"], ["Antwerp", "BEANR", 51.27, 4.33, "북유럽"],
+  ["Hamburg", "DEHAM", 53.53, 9.93, "북유럽"], ["Bremerhaven", "DEBRV", 53.57, 8.55, "북유럽"],
+  ["Felixstowe", "GBFXT", 51.95, 1.32, "북유럽"], ["Southampton", "GBSOU", 50.90, -1.43, "북유럽"],
+  ["Le Havre", "FRLEH", 49.48, 0.13, "북유럽"], ["Gdansk", "PLGDN", 54.40, 18.67, "북유럽"],
+  ["Gothenburg", "SEGOT", 57.69, 11.85, "북유럽"], ["Aarhus", "DKAAR", 56.15, 10.23, "북유럽"],
+  ["Valencia", "ESVLC", 39.44, -0.32, "지중해"], ["Barcelona", "ESBCN", 41.34, 2.16, "지중해"],
+  ["Algeciras", "ESALG", 36.13, -5.44, "지중해"], ["Genoa", "ITGOA", 44.40, 8.90, "지중해"],
+  ["La Spezia", "ITSPE", 44.10, 9.84, "지중해"], ["Naples", "ITNAP", 40.84, 14.27, "지중해"],
+  ["Fos-sur-Mer (Marseille)", "FRFOS", 43.42, 4.87, "지중해"], ["Koper", "SIKOP", 45.56, 13.74, "지중해"],
+  ["Piraeus", "GRPIR", 37.95, 23.58, "지중해"], ["Ambarli (Istanbul)", "TRAMR", 40.97, 28.69, "튀르키예"],
+  ["Izmit (Kocaeli)", "TRIZT", 40.76, 29.88, "튀르키예"], ["Izmir", "TRIZM", 38.44, 27.14, "튀르키예"],
+  ["Mersin", "TRMER", 36.79, 34.63, "튀르키예"], ["Port Said", "EGPSD", 31.25, 32.31, "동지중해"],
+  ["Alexandria", "EGALY", 31.18, 29.87, "동지중해"], ["Jebel Ali", "AEJEA", 25.01, 55.06, "중동"],
+  ["Khor Fakkan", "AEKLF", 25.35, 56.36, "중동"], ["Abu Dhabi (Khalifa)", "AEKHL", 24.81, 54.65, "중동"],
+  ["Dammam", "SADMM", 26.50, 50.20, "중동"], ["Jeddah", "SAJED", 21.46, 39.16, "사우디 홍해"],
+  ["King Abdullah Port", "SAKAC", 22.52, 39.09, "사우디 홍해"], ["Sohar", "OMSOH", 24.50, 56.62, "중동"],
+  ["Salalah", "OMSLL", 16.94, 54.00, "중동"], ["Hamad (Doha)", "QAHMD", 25.01, 51.61, "중동"],
+  ["Shuwaikh (Kuwait)", "KWSWK", 29.35, 47.93, "중동"], ["Umm Qasr", "IQUQR", 30.03, 47.95, "중동"],
+  ["Aqaba", "JOAQJ", 29.45, 34.99, "홍해"], ["Sokhna", "EGSOK", 29.65, 32.36, "홍해"],
+  ["Nhava Sheva", "INNSA", 18.95, 72.95, "인도"], ["Mundra", "INMUN", 22.74, 69.70, "인도"],
+  ["Chennai", "INMAA", 13.10, 80.30, "인도"], ["Kolkata", "INCCU", 22.55, 88.32, "인도"],
+  ["Karachi", "PKKHI", 24.84, 66.98, "파키스탄"], ["Colombo", "LKCMB", 6.95, 79.85, "스리랑카"],
+  ["Chittagong", "BDCGP", 22.31, 91.80, "방글라데시"], ["Singapore", "SGSIN", 1.26, 103.78, "동남아"],
+  ["Port Klang", "MYPKG", 2.99, 101.39, "동남아"], ["Tanjung Pelepas", "MYTPP", 1.36, 103.55, "동남아"],
+  ["Penang", "MYPEN", 5.41, 100.35, "동남아"], ["Laem Chabang", "THLCH", 13.08, 100.88, "동남아"],
+  ["Bangkok", "THBKK", 13.70, 100.57, "동남아"], ["Ho Chi Minh (Cat Lai)", "VNSGN", 10.76, 106.79, "동남아"],
+  ["Cai Mep", "VNCMT", 10.53, 107.03, "동남아"], ["Haiphong", "VNHPH", 20.86, 106.72, "동남아"],
+  ["Da Nang", "VNDAD", 16.12, 108.21, "동남아"], ["Jakarta (Tanjung Priok)", "IDJKT", -6.10, 106.88, "동남아"],
+  ["Surabaya", "IDSUB", -7.20, 112.73, "동남아"], ["Semarang", "IDSRG", -6.95, 110.42, "동남아"],
+  ["Manila", "PHMNL", 14.60, 120.95, "동남아"], ["Yangon", "MMRGN", 16.77, 96.17, "동남아"],
+  ["Phnom Penh", "KHPNH", 11.59, 104.93, "동남아"], ["Shanghai", "CNSHA", 30.63, 122.06, "중국"],
+  ["Ningbo", "CNNGB", 29.94, 121.85, "중국"], ["Qingdao", "CNTAO", 36.07, 120.30, "중국"],
+  ["Tianjin (Xingang)", "CNTXG", 38.98, 117.75, "중국"], ["Dalian", "CNDLC", 38.93, 121.65, "중국"],
+  ["Xiamen", "CNXMN", 24.47, 118.07, "중국"], ["Shenzhen (Yantian)", "CNYTN", 22.57, 114.27, "중국"],
+  ["Shekou", "CNSHK", 22.48, 113.90, "중국"], ["Guangzhou (Nansha)", "CNNSA", 22.75, 113.65, "중국"],
+  ["Hong Kong", "HKHKG", 22.33, 114.12, "중국"], ["Kaohsiung", "TWKHH", 22.57, 120.30, "대만"],
+  ["Keelung", "TWKEL", 25.15, 121.74, "대만"], ["Taichung", "TWTXG", 24.27, 120.50, "대만"],
+  ["Tokyo", "JPTYO", 35.62, 139.79, "일본"], ["Yokohama", "JPYOK", 35.45, 139.66, "일본"],
+  ["Nagoya", "JPNGO", 35.05, 136.85, "일본"], ["Osaka", "JPOSA", 34.63, 135.43, "일본"],
+  ["Kobe", "JPUKB", 34.67, 135.22, "일본"], ["Hakata", "JPHKT", 33.62, 130.40, "일본"],
+  ["Vladivostok", "RUVVO", 43.11, 131.89, "러시아"], ["Vostochny", "RUVYP", 42.74, 133.06, "러시아"],
+  ["Sydney", "AUSYD", -33.97, 151.21, "호주"], ["Melbourne", "AUMEL", -37.83, 144.92, "호주"],
+  ["Brisbane", "AUBNE", -27.38, 153.17, "호주"], ["Fremantle", "AUFRE", -32.05, 115.74, "호주"],
+  ["Adelaide", "AUADL", -34.79, 138.50, "호주"], ["Auckland", "NZAKL", -36.84, 174.78, "뉴질랜드"],
+  ["Tauranga", "NZTRG", -37.64, 176.18, "뉴질랜드"], ["Durban", "ZADUR", -29.87, 31.03, "남아프리카"],
+  ["Cape Town", "ZACPT", -33.91, 18.44, "남아프리카"], ["Mombasa", "KEMBA", -4.06, 39.66, "동아프리카"],
+  ["Dar es Salaam", "TZDAR", -6.83, 39.29, "동아프리카"], ["Djibouti", "DJJIB", 11.60, 43.14, "동아프리카"],
+  ["Lagos (Apapa)", "NGAPP", 6.44, 3.37, "서아프리카"], ["Tema", "GHTEM", 5.63, 0.01, "서아프리카"],
+  ["Abidjan", "CIABJ", 5.29, -4.01, "서아프리카"], ["Lome", "TGLFW", 6.13, 1.29, "서아프리카"],
+  ["Tanger Med", "MAPTM", 35.88, -5.50, "서아프리카"], ["Casablanca", "MACAS", 33.61, -7.61, "서아프리카"],
+];
+// 북미 내륙 철도 램프 (IPI·RIPI) — 항구에서 멀면 같이 안내
+const NP_RAMPS = [
+  ["Chicago, IL", "USCHI", 41.85, -87.65], ["Memphis, TN", "USMEM", 35.15, -90.05], ["Dallas, TX", "USDAL", 32.78, -96.80],
+  ["Kansas City, MO", "USMKC", 39.10, -94.58], ["Columbus, OH", "USCMH", 39.96, -83.00], ["Atlanta, GA", "USATL", 33.75, -84.39],
+  ["Denver, CO", "USDEN", 39.74, -104.99], ["Salt Lake City, UT", "USSLC", 40.76, -111.89], ["St. Louis, MO", "USSTL", 38.63, -90.20],
+  ["Minneapolis, MN", "USMSP", 44.98, -93.27], ["Detroit, MI", "USDET", 42.33, -83.05], ["Cincinnati, OH", "USCVG", 39.10, -84.51],
+  ["Louisville, KY", "USSDF", 38.25, -85.76], ["Nashville, TN", "USBNA", 36.16, -86.78], ["El Paso, TX", "USELP", 31.76, -106.49],
+  ["Phoenix, AZ", "USPHX", 33.45, -112.07], ["Toronto, ON", "CATOR", 43.70, -79.42], ["Calgary, AB", "CACAL", 51.05, -114.07],
+  ["Winnipeg, MB", "CAWNP", 49.90, -97.14], ["Edmonton, AB", "CAEDM", 53.55, -113.49],
+];
+
+(() => {
+  const form = document.getElementById("npForm"), inp = document.getElementById("npAddr"), btn = document.getElementById("npBtn"), out = document.getElementById("npOut");
+  const R = Math.PI / 180, km = (a, b, c, d) => {
+    const x = Math.sin((c - a) * R / 2) ** 2 + Math.cos(a * R) * Math.cos(c * R) * Math.sin((d - b) * R / 2) ** 2;
+    return 6371 * 2 * Math.asin(Math.sqrt(x));
+  };
+  const e = (t) => String(t).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+  const n0 = (v) => Math.round(v).toLocaleString("ko-KR");
+  form.addEventListener("submit", async (ev) => {
+    ev.preventDefault();
+    const q = inp.value.trim(); if (!q) { inp.focus(); return; }
+    btn.disabled = true; out.innerHTML = '<div class="nwhere">주소를 찾는 중…</div>';
+    try {
+      const r = await fetch("https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&addressdetails=1&accept-language=en&q=" + encodeURIComponent(q));
+      const j = await r.json();
+      if (!j.length) { out.innerHTML = '<div class="nwhere">주소를 찾지 못했어요. 도시·주(州)·나라 이름으로 다시 넣어 보세요 (예: Hoffman Estates, IL, USA)</div>'; return; }
+      const lat = +j[0].lat, lon = +j[0].lon, cc = (j[0].address && j[0].address.country_code) || "";
+      const near = NP_PORTS.map((p) => ({ p, d: km(lat, lon, p[2], p[3]) })).sort((a, b) => a.d - b.d).slice(0, 3);
+      const dir = (p) => `https://www.google.com/maps/dir/?api=1&origin=${lat},${lon}&destination=${p[2]},${p[3]}`;
+      let ramp = "";
+      if ((cc === "us" || cc === "ca") && near[0].d > 250) {
+        const rr = NP_RAMPS.map((p) => ({ p, d: km(lat, lon, p[2], p[3]) })).sort((a, b) => a.d - b.d).slice(0, 2);
+        ramp = `<div class="nramp"><b>내륙 지역 → 철도 연계(IPI) 추천</b> · 가까운 철도 램프: ${rr.map((x) => `<b>${e(x.p[0])}</b> (${x.p[1]}) 약 ${n0(x.d)}km`).join(" · ")}<br>
+          부킹 시 POD는 서안항(LA·롱비치, 시애틀·타코마, 프린스루퍼트 등), FDEST는 가까운 램프로 · LCL이면 해당 도시 CFS 직행 서비스 확인</div>`;
+      }
+      out.innerHTML = `<div class="nres"><div class="nlist">
+          <div class="nwhere">📍 ${e(j[0].display_name)}</div>
+          ${ramp}
+          <div class="nwhere"><b style="color:var(--ink)">NEARBY PORT</b> (${ramp ? "직선거리 참고 · 실제 운송은 위 철도 연계" : "가까운 순"})</div>
+          ${near.map((x, i) => `<div class="np${i || ramp ? "" : " best"}"><div><b>${i || ramp ? "" : "★ "}${e(x.p[0])}</b> <small>${x.p[1]} · ${e(x.p[4])}</small></div>
+            <div class="km">약 ${n0(x.d)}km<a href="${dir(x.p)}" target="_blank" rel="noopener">구글 경로 ↗</a></div></div>`).join("")}
+          <a href="https://www.google.com/maps/search/?api=1&query=${lat},${lon}" target="_blank" rel="noopener">구글지도에서 크게 보기 ↗</a>
+        </div>
+        <iframe title="입력한 주소 위치 (구글지도)" loading="lazy" referrerpolicy="no-referrer-when-downgrade" src="https://maps.google.com/maps?q=${lat},${lon}&z=9&output=embed"></iframe></div>`;
+    } catch (err) {
+      out.innerHTML = '<div class="nwhere">지도 서비스에 연결하지 못했어요. 잠시 뒤 다시 시도해 주세요.</div>';
+    } finally { btn.disabled = false; }
+  });
 })();
 </script>
