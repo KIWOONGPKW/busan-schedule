@@ -262,6 +262,18 @@
   .frt { --s-me: #d9622b; --s-md: #2b74d6; --s-uw: #138a52; --s-ue: #8e3fa8;
          --s-lw: #e0457b; --s-le: #0aa3a3; }  /* 남미서안 = 진분홍, 남미동안 = 청록 (점선) */
   .frt .fmotto { font-weight: 700; font-size: 13px; color: #f39a4f; margin-left: 6px; white-space: nowrap; }
+  /* 관심 항로 카드: 제다(사우디 홍해) — 중동 지수(KMEI) 기준 */
+  .frt .ffocus { margin: 12px 16px 0; border: 1.5px solid var(--s-me); border-radius: 14px; padding: 10px 14px;
+                 background: color-mix(in srgb, var(--s-me) 7%, transparent); display: flex; flex-wrap: wrap; gap: 6px 18px; align-items: center; }
+  .frt .ffocus:empty { display: none; }
+  .frt .ffocus .t { font-weight: 700; font-size: 15px; }
+  .frt .ffocus .t small { font-weight: 400; color: var(--muted); font-size: 12px; margin-left: 4px; }
+  .frt .ffocus .v { font-family: var(--f-display); font-size: 24px; font-variant-numeric: tabular-nums; color: var(--s-me); }
+  .frt .ffocus .v small { font-family: inherit; font-size: 12px; color: var(--muted); }
+  .frt .ffocus .d { font-size: 13px; font-variant-numeric: tabular-nums; }
+  .frt .ffocus .d b.up { color: var(--bad); } .frt .ffocus .d b.dn { color: var(--blue); }
+  .frt .ffocus svg { width: 120px; height: 30px; }
+  .frt .ffocus .note { flex-basis: 100%; font-size: 11.5px; color: var(--muted); }
   .frt .fstats { display: grid; gap: 10px; padding: 12px 16px 0; grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr)); }
   .frt .fst { border: 1px solid var(--line); border-radius: 12px; padding: 8px 12px; }
   .frt .fst .k { display: flex; align-items: center; gap: 6px; font-weight: 700; font-size: 14px; flex-wrap: wrap; }
@@ -996,6 +1008,7 @@
 
   <section class="panel frt" id="frtPanel" aria-label="미주·중동·홍해·지중해·남미 운임 추이">
     <div class="caption"><b>미주 · 중동 · 홍해 · 지중해 · 남미 운임 추이 <span class="muted" style="font-weight:400;font-size:13px">(부산발 40ft, 2026년 1월~)</span> <span class="fmotto">과거를 보고 미래를 예상해보자</span></b><span class="muted" id="frtAt"></span></div>
+    <div class="ffocus" id="frtFocus"></div>
     <div class="fstats" id="frtStats"></div>
     <div class="fchart" id="frtChart"></div>
     <div class="fports" id="frtPorts"></div>
@@ -1479,8 +1492,8 @@ const FRT_SERIES = [
   { k: "KLEI", name: "남미동안", ports: "부산 → 브라질 등 남미 동안", c: "var(--s-le)", dash: true },
 ];
 // KCCI 기준항(실제 지수) [지역, 항구, 지수 키] + KCCI 미발표 항구는 scripts/proxy_routes.json 연결표로 '추정' 표시
-const FRT_PORTS = [["걸프", "JEBEL ALI", "KMEI"], ["걸프", "DAMMAM", "KMEI"], ["홍해", "JEDDAH", "KMEI"]];
-const FRT_GROUPS = ["걸프", "오만", "홍해", "동지중해", "튀르키예"];
+const FRT_PORTS = [["걸프", "JEBEL ALI", "KMEI"], ["걸프", "DAMMAM", "KMEI"], ["사우디 홍해", "JEDDAH", "KMEI"]];
+const FRT_GROUPS = ["사우디 홍해", "걸프", "오만", "홍해", "동지중해", "튀르키예"];
 const usd = (n) => "$" + n0(n);
 function renderFreight() {
   const K = DATA.kcci;
@@ -1492,6 +1505,21 @@ function renderFreight() {
   const SER = FRT_SERIES.filter((s) => W.some((w) => w[s.k] != null));  // 아직 자료 없는 항로는 빼고
   const md = (d) => `${+d.slice(5, 7)}/${+d.slice(8, 10)}`;
   $("#frtAt").textContent = `${md(W[W.length - 1].date)} 발표 기준 · 매주 월요일 갱신`;
+  // 관심 항로: 제다 (KCCI 제다 단독 지수는 없고 중동 KMEI = 제벨알리·담만·제다 평균에 포함)
+  {
+    const M = W.filter((x) => x.KMEI != null);
+    if (M.length >= 2) {
+      const last = M[M.length - 1].KMEI, prev = M[M.length - 2].KMEI, w4 = M[Math.max(0, M.length - 5)].KMEI;
+      const dv = (a, b) => { const d = a - b, pc = b ? d / b * 100 : 0; return `<b class="${d > 0 ? "up" : d < 0 ? "dn" : ""}">${d > 0 ? "▲" : d < 0 ? "▼" : "-"}${usd(Math.abs(d))} (${pc > 0 ? "+" : ""}${pc.toFixed(1)}%)</b>`; };
+      const S = M.slice(-12).map((x) => x.KMEI), lo = Math.min(...S), hi = Math.max(...S);
+      const sp = S.map((v, i) => `${(i / (S.length - 1) * 118 + 1).toFixed(1)},${(28 - (hi > lo ? (v - lo) / (hi - lo) : .5) * 26).toFixed(1)}`).join(" ");
+      $("#frtFocus").innerHTML = `<span class="t">★ 제다 JEDDAH <small>사우디 홍해 · 관심 항로</small></span>
+        <span class="v">${usd(last)}<small> /FEU</small></span>
+        <span class="d">전주 대비 ${dv(last, prev)} · 4주 전 대비 ${dv(last, w4)}</span>
+        <svg viewBox="0 0 120 30" aria-label="최근 12주 추이"><polyline points="${sp}" fill="none" stroke="var(--s-me)" stroke-width="2" stroke-linejoin="round"/></svg>
+        <span class="note">KCCI는 제다 단독 지수를 발표하지 않아요. 제다가 기준항으로 들어간 <b>중동 지수(제벨알리·담만·제다 평균)</b> 값이에요 · ${md(M[M.length - 1].date)} 발표 · 실제 견적은 선사 확인</span>`;
+    }
+  }
   $("#frtStats").innerHTML = SER.map((s) => {
     const v = W.map((w) => w[s.k]).filter((x) => x != null);
     const lo = Math.min(...v), hi = Math.max(...v), last = v[v.length - 1], first = v[0];
