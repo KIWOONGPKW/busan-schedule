@@ -1,6 +1,6 @@
 {
- "date": "2026-12-17",
- "prev_date": "2026-12-16",
+ "date": "2026-12-18",
+ "prev_date": "2026-12-17",
  "source": "하나은행",
  "round": 1,
  "time": "08:24",
@@ -8,27 +8,27 @@
   {
    "code": "USD",
    "label": "USD",
-   "tts": 1364.0,
-   "diff": 15.3
+   "tts": 1363.1,
+   "diff": -0.9
   },
   {
    "code": "EUR",
    "label": "EUR",
-   "tts": 1455.58,
-   "diff": 3.53
+   "tts": 1462.79,
+   "diff": 7.21
   },
   {
    "code": "CNY",
    "label": "CNY",
-   "tts": 202.82,
-   "diff": 1.35
+   "tts": 202.75,
+   "diff": -0.07
   },
   {
    "code": "JPY",
    "label": "JPY(100엔)",
-   "tts": 840.91,
-   "diff": 7.24
+   "tts": 843.91,
+   "diff": 3.0
   }
  ],
- "fetched_at": "2026-12-18 08:14"
+ "fetched_at": "2026-12-18 08:43"
 }
