@@ -348,7 +348,7 @@
   .nport .nramp { font-size: 12.5px; border-left: 3px solid var(--warn); background: var(--warn-soft); border-radius: 0 10px 10px 0; padding: 8px 12px; color: var(--ink); }
   .nport iframe { width: 100%; height: 300px; border: 1px solid var(--line); border-radius: 12px; }
   .nport .nnote { font-size: 11.5px; color: var(--muted); }
-  /* 날씨 효과: 서울 날씨에 따라 비·눈 (12~2월엔 맑아도 눈), 클릭 방해 없음 · 움직임 줄이기 설정이면 끔 */
+  /* 날씨 효과: 서울 실제 날씨에 따라 비·눈, 클릭 방해 없음 · 움직임 줄이기 설정이면 끔 */
   #snowCv { position: fixed; inset: 0; width: 100vw; height: 100vh; pointer-events: none; z-index: 40; }
   #snowBtn { position: fixed; right: 14px; bottom: 14px; z-index: 41; border: 1px solid var(--line); background: var(--panel); color: var(--muted);
              border-radius: 999px; padding: 6px 12px; font: inherit; font-size: 12px; cursor: pointer; box-shadow: 0 2px 8px rgba(0,0,0,.08); opacity: .85; }
@@ -2990,12 +2990,11 @@ const NP_RAMPS = [
   });
 })();
 
-// ---------------------------------------------------------------- 날씨 효과: 서울 실제 날씨(Open-Meteo, 키 없음)에 따라 비·눈 · 12~2월엔 맑아도 눈 · 오른쪽 아래 버튼으로 끄고 켜기
+// ---------------------------------------------------------------- 날씨 효과: 서울 실제 날씨(Open-Meteo, 키 없음)에 따라 비 오면 비, 눈 오면 눈, 그 외엔 없음 · 오른쪽 아래 버튼으로 끄고 켜기
 (() => {
   if (window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches) return;
   const WX_URL = "https://api.open-meteo.com/v1/forecast?latitude=37.5665&longitude=126.978&current=weather_code&timezone=Asia%2FSeoul";
-  const winter = () => [11, 0, 1].includes(new Date().getMonth());
-  let mode = winter() ? "snow" : "none", heavy = false;  // 날씨를 받기 전에는 계절 기준
+  let mode = "none", heavy = false;  // 날씨를 받기 전·연결 실패 시에는 효과 없음
   let on = true; try { on = localStorage.getItem("snowOff") !== "1"; } catch (e) {}
   const cv = document.createElement("canvas"); cv.id = "snowCv"; cv.setAttribute("aria-hidden", "true");
   const btn = document.createElement("button"); btn.id = "snowBtn"; btn.type = "button";
@@ -3049,8 +3048,8 @@ const NP_RAMPS = [
       if (c == null) return;
       if ((c >= 51 && c <= 67) || (c >= 80 && c <= 82) || c >= 95) setMode("rain", [63, 65, 67, 81, 82, 95, 96, 99].includes(c));
       else if ((c >= 71 && c <= 77) || c === 85 || c === 86) setMode("snow", c === 75 || c === 86);
-      else setMode(winter() ? "snow" : "none", false);
-    } catch (e) { /* 날씨 서비스 연결 실패 → 계절 기준 그대로 */ }
+      else setMode("none", false);  // 맑음·흐림 → 효과 없음
+    } catch (e) { /* 날씨 서비스 연결 실패 → 효과 없음 그대로 */ }
   };
   btn.addEventListener("click", () => { on = !on; try { localStorage.setItem("snowOff", on ? "0" : "1"); } catch (e) {} apply(); });
   document.addEventListener("visibilitychange", apply);
