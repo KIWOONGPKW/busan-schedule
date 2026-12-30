@@ -2992,11 +2992,11 @@ const NP_RAMPS = [
   const btn = document.createElement("button"); btn.id = "snowBtn"; btn.type = "button";
   document.body.append(cv, btn);
   const ctx = cv.getContext("2d"); let W = 0, H = 0, dpr = 1, flakes = [], raf = 0, last = 0;
-  const make = (y) => ({ x: Math.random() * W, y: y ?? Math.random() * H, r: 1 + Math.random() * 2.6,
-                         v: 18 + Math.random() * 30, s: Math.random() * 6.28, sw: .4 + Math.random() * .9, a: .45 + Math.random() * .45 });
+  const make = (y) => ({ x: Math.random() * W, y: y ?? Math.random() * H, r: 1.2 + Math.random() * 3.2,
+                         v: 22 + Math.random() * 38, s: Math.random() * 6.28, sw: .4 + Math.random() * .9, a: .45 + Math.random() * .45 });
   const size = () => { dpr = Math.min(2, window.devicePixelRatio || 1); W = innerWidth; H = innerHeight;
     cv.width = W * dpr; cv.height = H * dpr; ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    const n = Math.round(Math.min(110, W * H / 14000)); while (flakes.length < n) flakes.push(make()); flakes.length = n; };
+    const n = Math.round(Math.min(280, W * H / 5000));  // 눈 양 (많이) while (flakes.length < n) flakes.push(make()); flakes.length = n; };
   let darkBg = false;  // 화면 배경이 어두우면 흰 눈, 밝으면 연한 회청색 눈
   const checkBg = () => { const m = getComputedStyle(document.body).backgroundColor.match(/\d+/g) || [255, 255, 255];
     darkBg = (0.299 * m[0] + 0.587 * m[1] + 0.114 * m[2]) < 128; };
