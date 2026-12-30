@@ -7,7 +7,7 @@
 <style>
   /* Layout: 노을빛 항구 배너 → 검색 → 필터 칩 → 칸이 또렷한 일정표. 밝고 따뜻한 톤, 표는 선과 줄무늬로 확실히 구분 */
   :root {
-    --bg: #ffffff; --panel: #ffffff; color-scheme: light; --ink: #2d2838; --muted: #7b7389; --line: #ece3ee;
+    --bg: #dfeaf5; --panel: #ffffff; color-scheme: light;  /* ★ 페이지 배경 = 시원한 겨울 하늘색 (눈이 잘 보이게), 카드는 흰색 */ --ink: #2d2838; --muted: #7b7389; --line: #ece3ee;
     /* 부산 색(--open-*)은 아래 ★ 부산 녹색(--zbs-*) 한 줄을 그대로 따라감 — 색은 그 줄에서만 고치기 */
     --open-bg: var(--zbs-soft); --open-line: var(--zbs-line); --open-hover: var(--zbs-hover); --open-tag: var(--zbs-tag); --open-ink: var(--zbs-ink); --open-off: var(--zbs-off);
     --head: #f7f0ff; --zebra: #fdfaff; --hover: #fff3e6; --field: #fff8f2; --find: #e4f6e8; --find-line: #a6dbb4;
@@ -81,7 +81,7 @@
     --shadow: 0 6px 22px rgba(0, 0, 0, .35); color-scheme: dark;
   }
   * { box-sizing: border-box; }
-  body { background: var(--bg); color: var(--ink); font: 14px/1.6 var(--f-body); }
+  body { background: var(--bg); background-image: linear-gradient(180deg, color-mix(in srgb, var(--bg) 70%, #b9d3ec) 0, var(--bg) 420px); background-attachment: fixed; color: var(--ink); font: 14px/1.6 var(--f-body); }
   .wrap { max-width: 1180px; margin: 0 auto; padding-block: 24px 56px;
           padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
           display: flex; flex-direction: column; gap: 16px; }
