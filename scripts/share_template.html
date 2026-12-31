@@ -2993,7 +2993,7 @@ const NP_RAMPS = [
 // ---------------------------------------------------------------- 날씨 효과: 서울 실제 날씨(Open-Meteo, 키 없음)에 따라 비 오면 비, 눈 오면 눈, 그 외엔 없음 · 오른쪽 아래 버튼으로 끄고 켜기
 (() => {
   if (window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-  const WX_URL = "https://api.open-meteo.com/v1/forecast?latitude=37.5665&longitude=126.978&current=weather_code&timezone=Asia%2FSeoul";
+  const WX_URL = "https://api.open-meteo.com/v1/forecast?latitude=37.5665&longitude=126.978&current=weather_code,precipitation,snowfall,temperature_2m&timezone=Asia%2FSeoul";
   let mode = "none", heavy = false;  // 날씨를 받기 전·연결 실패 시에는 효과 없음
   let on = true; try { on = localStorage.getItem("snowOff") !== "1"; } catch (e) {}
   const cv = document.createElement("canvas"); cv.id = "snowCv"; cv.setAttribute("aria-hidden", "true");
@@ -3002,9 +3002,9 @@ const NP_RAMPS = [
   const ctx = cv.getContext("2d"); let W = 0, H = 0, dpr = 1, ps = [], raf = 0, last = 0;
   const make = (y) => mode === "rain"
     ? { x: Math.random() * (W + 120), y: y ?? Math.random() * H, len: 10 + Math.random() * 14, v: 650 + Math.random() * 450, a: .25 + Math.random() * .35 }
-    : { x: Math.random() * W, y: y ?? Math.random() * H, r: 1.2 + Math.random() * 3.2, v: 22 + Math.random() * 38, s: Math.random() * 6.28, sw: .4 + Math.random() * .9, a: .45 + Math.random() * .45 };
+    : { x: Math.random() * W, y: y ?? Math.random() * H, r: 1.4 + Math.random() * (Math.random() < .15 ? 5 : 3.4), v: 28 + Math.random() * 46, s: Math.random() * 6.28, sw: .4 + Math.random() * .9, a: .45 + Math.random() * .45 };
   const count = () => mode === "rain" ? Math.round(Math.min(heavy ? 320 : 200, W * H / (heavy ? 3500 : 5500)))
-                                      : Math.round(Math.min(280, W * H / 5000));
+                                      : Math.round(Math.min(heavy ? 520 : 380, W * H / (heavy ? 2200 : 3200)));  // 눈: 펑펑
   const fill = (reset) => { if (reset) ps = []; const n = mode === "none" ? 0 : count(); while (ps.length < n) ps.push(make()); ps.length = n; };
   const size = () => { dpr = Math.min(2, window.devicePixelRatio || 1); W = innerWidth; H = innerHeight;
     cv.width = W * dpr; cv.height = H * dpr; ctx.setTransform(dpr, 0, 0, dpr, 0, 0); fill(false); };
@@ -3044,17 +3044,19 @@ const NP_RAMPS = [
   // WMO 날씨 코드: 51~67·80~82 비, 95~99 뇌우, 71~77·85~86 눈
   const checkWx = async () => {
     try {
-      const j = await (await fetch(WX_URL)).json(), c = j.current && j.current.weather_code;
-      if (c == null) return;
-      if ((c >= 51 && c <= 67) || (c >= 80 && c <= 82) || c >= 95) setMode("rain", [63, 65, 67, 81, 82, 95, 96, 99].includes(c));
-      else if ((c >= 71 && c <= 77) || c === 85 || c === 86) setMode("snow", c === 75 || c === 86);
+      const j = await (await fetch(WX_URL)).json(), cur = j.current || {}, c = cur.weather_code;
+      const pr = +cur.precipitation || 0, sf = +cur.snowfall || 0, tc = cur.temperature_2m;
+      const snowCode = (c >= 71 && c <= 77) || c === 85 || c === 86, rainCode = (c >= 51 && c <= 67) || (c >= 80 && c <= 82) || c >= 95;
+      // 눈: 눈 코드 또는 적설량 > 0 또는 (강수 있고 기온 1℃ 이하) → 펑펑 (적설 많거나 강설 코드 강하면 더 많이)
+      if (snowCode || sf > 0 || ((rainCode || pr > 0) && tc != null && tc <= 1)) setMode("snow", sf >= 0.5 || c === 75 || c === 86 || c === 73);
+      else if (rainCode || pr > 0) setMode("rain", pr >= 2 || [63, 65, 67, 81, 82, 95, 96, 99].includes(c));
       else setMode("none", false);  // 맑음·흐림 → 효과 없음
     } catch (e) { /* 날씨 서비스 연결 실패 → 효과 없음 그대로 */ }
   };
   btn.addEventListener("click", () => { on = !on; try { localStorage.setItem("snowOff", on ? "0" : "1"); } catch (e) {} apply(); });
   document.addEventListener("visibilitychange", apply);
   addEventListener("resize", size); size(); apply();
-  checkWx(); setInterval(checkWx, 30 * 60 * 1000);
+  checkWx(); setInterval(checkWx, 15 * 60 * 1000);
 })();
 
 // ---------------------------------------------------------------- 연말·새해: 12/31 새해 카운트다운 칩, 1/1~1/3 새해 인사 칩 + 헤더 불꽃 (자정에 화면을 열어 두면 바로 불꽃)
