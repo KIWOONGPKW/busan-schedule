@@ -2995,7 +2995,10 @@ const NP_RAMPS = [
   if (window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches) return;
   const WX_URL = "https://api.open-meteo.com/v1/forecast?latitude=37.5665&longitude=126.978&current=weather_code,precipitation,snowfall,temperature_2m&timezone=Asia%2FSeoul";
   let mode = "none", heavy = false;  // 날씨를 받기 전·연결 실패 시에는 효과 없음
-  let on = true; try { on = localStorage.getItem("snowOff") !== "1"; } catch (e) {}
+  // 버튼으로 고르기: 자동(날씨) → 눈 → 비 → 끔 (이 브라우저에만 기억)
+  const PREFS = ["auto", "snow", "rain", "off"]; let pref = "auto", wx = "none", wxHeavy = false;
+  try { pref = localStorage.getItem("wxPref") || (localStorage.getItem("snowOff") === "1" ? "off" : "auto"); } catch (e) {}
+  if (!PREFS.includes(pref)) pref = "auto";
   const cv = document.createElement("canvas"); cv.id = "snowCv"; cv.setAttribute("aria-hidden", "true");
   const btn = document.createElement("button"); btn.id = "snowBtn"; btn.type = "button";
   document.body.append(cv, btn);
@@ -3035,12 +3038,15 @@ const NP_RAMPS = [
     raf = requestAnimationFrame(tick);
   };
   const apply = () => {
-    btn.style.display = mode === "none" ? "none" : "";
-    const ic = mode === "rain" ? "🌧 비" : "❄ 눈";
-    btn.textContent = on ? `${ic} 끄기` : `${ic} 켜기`; cv.style.display = on && mode !== "none" ? "" : "none";
-    cancelAnimationFrame(raf); last = 0; if (on && mode !== "none" && !document.hidden) raf = requestAnimationFrame(tick);
+    const lab = { snow: "❄ 눈", rain: "🌧 비", none: "맑음" };
+    btn.textContent = pref === "auto" ? `🌤 자동 · ${lab[wx]}` : pref === "off" ? "효과 끔" : `${lab[pref]} (수동)`;
+    btn.title = "누를 때마다 자동(서울 날씨) → 눈 → 비 → 끔";
+    cv.style.display = mode !== "none" ? "" : "none";
+    cancelAnimationFrame(raf); last = 0; if (mode !== "none" && !document.hidden) raf = requestAnimationFrame(tick);
   };
-  const setMode = (m, h) => { if (m === mode && h === heavy) return; mode = m; heavy = h; fill(true); apply(); };
+  const render = () => { const m = pref === "auto" ? wx : pref === "off" ? "none" : pref, h = pref === "auto" ? wxHeavy : true;
+    if (m !== mode || h !== heavy) { mode = m; heavy = h; fill(true); } apply(); };
+  const setMode = (m, h) => { wx = m; wxHeavy = h; render(); };
   // WMO 날씨 코드: 51~67·80~82 비, 95~99 뇌우, 71~77·85~86 눈
   const checkWx = async () => {
     try {
@@ -3053,9 +3059,9 @@ const NP_RAMPS = [
       else setMode("none", false);  // 맑음·흐림 → 효과 없음
     } catch (e) { /* 날씨 서비스 연결 실패 → 효과 없음 그대로 */ }
   };
-  btn.addEventListener("click", () => { on = !on; try { localStorage.setItem("snowOff", on ? "0" : "1"); } catch (e) {} apply(); });
+  btn.addEventListener("click", () => { pref = PREFS[(PREFS.indexOf(pref) + 1) % PREFS.length]; try { localStorage.setItem("wxPref", pref); } catch (e) {} render(); });
   document.addEventListener("visibilitychange", apply);
-  addEventListener("resize", size); size(); apply();
+  addEventListener("resize", size); size(); render();
   checkWx(); setInterval(checkWx, 15 * 60 * 1000);
 })();
 
